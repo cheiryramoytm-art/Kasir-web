@@ -1289,6 +1289,7 @@ titipan(){const tab=U.tiTab||'open',q=norm(U.tiQ||'');
   const lama=open.filter(t=>tiDays(t.titip.waktu)>=7).length;
   return{top:`<button class="ib" data-act="openDrawer">${I.menu}</button><h1>Barang Titipan</h1>`,
   body:`<div class="stat"><div class="s"><div class="l">Pelanggan nitip</div><div class="v">${new Set(open.map(t=>(t.pelanggan||'').trim())).size}</div></div><div class="s"><div class="l">Barang belum diambil</div><div class="v" style="color:#8a6200">${open.reduce((a,t)=>a+tiSisa(t),0)}</div></div><div class="s"><div class="l">Lebih dari 7 hari</div><div class="v" style="color:${lama?'var(--red)':''}">${lama}</div></div></div>
+  <div style="padding:0 14px 10px"><button class="btn" data-act="rkOpen" data-k="ti" style="background:#25a244;border-color:#25a244">📤 Kirim rekap titipan ke WA</button></div>
   <div class="search" style="padding-top:0"><div class="sbox">${I.search}<input type="search" placeholder="Cari nama / barang / no nota" value="${esc(U.tiQ||'')}" data-tiq="1" autocomplete="off"></div></div>
   <div class="chips">${[['open','Belum diambil ('+open.length+')'],['done','Sudah diambil ('+done.length+')']].map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-act="tiTab" data-v="${k}">${l}</button>`).join('')}</div>
   <div id="tilist">${list.length?list.map(tiRowHTML).join(''):`<div class="empty" style="padding:30px 20px">${tab==='open'?'Belum ada barang titipan.<br><span class="sub">Tandai dari halaman "Pembayaran berhasil" atau detail transaksi → 📦 Barang dititip.</span>':'Belum ada'}</div>`}</div><div style="height:20px"></div>`};
@@ -1321,6 +1322,7 @@ piutang(){
     <div style="text-align:right;margin-left:10px">${si>0?`<div style="font-weight:700;color:var(--red)">${rp(si)}</div><button class="pill" style="margin-top:6px;padding:6px 12px" data-act="cicilOpen" data-id="${x.id}">Bayar</button>`:'<span class="tag gr">LUNAS</span>'}</div></div>`};
   return{top:`<button class="ib" data-act="openDrawer">${I.menu}</button><h1>Piutang</h1>`,
   body:`<div class="stat"><div class="s"><div class="l">Sisa belum lunas</div><div class="v" style="color:var(--red)">${rp(tot)}</div></div><div class="s"><div class="l">Nota belum lunas</div><div class="v">${open.length}</div></div><div class="s"><div class="l">Pelanggan berutang</div><div class="v">${new Set(open.map(x=>(x.pelanggan||'').trim())).size}</div></div><div class="s"><div class="l">Cicilan masuk bulan ini</div><div class="v" style="color:var(--g)">${rp(recv)}</div></div></div>
+  <div style="padding:0 14px 10px"><button class="btn" data-act="rkOpen" data-k="piu" style="background:#25a244;border-color:#25a244">📤 Kirim rekap piutang ke WA</button></div>
   <div class="search" style="padding-top:0"><div class="sbox">${I.search}<input id="s_piuq" type="search" placeholder="Cari nama pelanggan / no nota" value="${esc(U.piuQ||'')}" data-piuq="1" autocomplete="off"></div></div>
   <div class="chips">${[['open','Belum lunas ('+open.length+')'],['done','Sudah lunas ('+done.length+')']].map(([k,l])=>`<button class="chip ${tab===k?'on':''}" data-act="piuTab" data-v="${k}">${l}</button>`).join('')}</div>
   <div id="piulist">${gk.map(k=>{const g=groups[k];const gs=g.reduce((a,x)=>a+sisaOf(x),0);return `<div class="sec" style="display:flex;justify-content:space-between;text-transform:none;font-size:13px;color:var(--tx)"><span>👤 ${esc(k)} <span class="sub">(${g.length} nota)</span></span><span style="display:flex;align-items:center;gap:8px">${tab==='open'?`<b style="color:var(--red)">${rp(gs)}</b>`:''}<button class="pill" style="padding:5px 10px;background:#25a244" data-act="piuInv" data-ids="${g.map(x=>x.id).join(',')}">📄 Invoice${g.length>1?' gabungan':''}</button></span></div>${g.sort((a,b)=>a.waktu-b.waktu).map(row).join('')}`}).join('')||`<div class="empty">${tab==='open'?'Gak ada piutang 🎉':'Belum ada piutang yang lunas'}</div>`}</div><div style="height:20px"></div>`};
@@ -2471,6 +2473,58 @@ async function shareFile(filename,b64,mime,text,title,kind){
   try{const a=document.createElement('a');a.href='data:'+mime+';base64,'+b64;a.download=filename;document.body.appendChild(a);a.click();a.remove();if(text&&kind==='wa'){try{await navigator.clipboard.writeText(text)}catch(e){}}return true}catch(e){}
   return false;
 }
+// ---------- rekap piutang & titipan ke WA toko ----------
+function rkPiu(){const g={};Object.values(S.trx).filter(x=>x.piutang&&x.status!=='batal'&&sisaOf(x)>0).forEach(x=>{const k=(x.pelanggan||'Tanpa nama').trim()||'Tanpa nama';const o=g[k]||(g[k]={n:k,v:0,c:0,w:Infinity});o.v+=sisaOf(x);o.c++;o.w=Math.min(o.w,x.waktu)});
+  const rows=Object.values(g).map(o=>({...o,d:tiDays(o.w)})).sort((a,b)=>b.v-a.v);return{rows,tot:rows.reduce((a,o)=>a+o.v,0),nota:rows.reduce((a,o)=>a+o.c,0)}}
+function rkTi(){const g={};Object.values(S.trx).filter(t=>t.titip&&t.status!=='batal'&&tiSisa(t)>0).forEach(t=>{const k=(t.pelanggan||'Tanpa nama').trim()||'Tanpa nama';const o=g[k]||(g[k]={n:k,q:0,c:0,w:Infinity,it:{},utang:0});o.q+=tiSisa(t);o.c++;o.w=Math.min(o.w,t.titip.waktu);if(t.piutang)o.utang+=sisaOf(t);
+  t.titip.items.forEach(i=>{const r=Math.max(0,i.q-i.a);if(r>0)o.it[i.n]=(o.it[i.n]||0)+r})});
+  const rows=Object.values(g).map(o=>({...o,d:tiDays(o.w),items:Object.entries(o.it).map(([n,q])=>q+'× '+n)})).sort((a,b)=>b.d-a.d);return{rows,tot:rows.reduce((a,o)=>a+o.q,0)}}
+function rkCaption(k){const tg=tglStruk(Date.now()).replace(/\s+/g,' ');
+  if(k==='piu'){const R=rkPiu();if(!R.rows.length)return '✅ *REKAP PIUTANG* · '+tg+'\nSemua piutang sudah lunas 🙏';const lama=R.rows.filter(o=>o.d>30).length;
+    return `📊 *REKAP PIUTANG* · ${tg}\nTotal belum lunas: *${rp(R.tot)}*\n${R.rows.length} orang · ${R.nota} nota\n\nTerbesar:\n${R.rows.slice(0,3).map((o,i)=>`${i+1}. ${o.n} — ${rp(o.v)}`).join('\n')}${lama?`\n\n⚠ ${lama} orang sudah lebih dari 30 hari`:''}`}
+  const R=rkTi();if(!R.rows.length)return '✅ *REKAP BARANG TITIPAN* · '+tg+'\nSemua titipan sudah diambil 🙏';const lama=R.rows.filter(o=>o.d>=7).length;
+  return `📦 *REKAP BARANG TITIPAN* · ${tg}\n${R.rows.length} orang · ${R.tot} barang belum diambil\n\nPaling lama:\n${R.rows.slice(0,3).map((o,i)=>`${i+1}. ${o.n} — ${o.q} barang (${o.d} hari)`).join('\n')}${lama?`\n\n⚠ ${lama} orang nitip lebih dari 7 hari`:''}`}
+function rkFullText(k){let s=rkCaption(k);
+  if(k==='piu'){const R=rkPiu();if(R.rows.length)s+='\n\n*Semua:*\n'+R.rows.map((o,i)=>`${i+1}. ${o.n} — ${rp(o.v)} (${o.c} nota, ${o.d} hr)`).join('\n')}
+  else{const R=rkTi();if(R.rows.length)s+='\n\n*Semua:*\n'+R.rows.map((o,i)=>`${i+1}. ${o.n} (${o.d} hr): ${o.items.join(', ')}${o.utang>0?' · utang '+rp(o.utang):''}`).join('\n')}
+  return s}
+async function rkCanvas(k){await document.fonts.ready;const isP=k==='piu';const R=isP?rkPiu():rkTi();const C=IVC;const W=1080,M=60;
+  const cv=document.createElement('canvas');const x=cv.getContext('2d');
+  const F=(w,z)=>x.font=`${w} ${z}px Inter, system-ui, sans-serif`;
+  const T=(t,X,Y,al,col)=>{x.textAlign=al||'left';if(col)x.fillStyle=col;x.fillText(t,X,Y);x.textAlign='left'};
+  const RR=(X,Y,w,h,r,fill,stroke)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.lineWidth=2;x.strokeStyle=stroke;x.stroke()}};
+  const cut=(t,w)=>{t=String(t);if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
+  // pre-measure item lines for titipan
+  F(500,24);const lines=R.rows.map(o=>{if(isP)return [];const out=[];let line='';o.items.forEach(it=>{const tt=line?line+' · '+it:it;if(x.measureText(tt).width>W-2*M-200&&line){out.push(line);line=it}else line=tt});if(line)out.push(line);return out.slice(0,4)});
+  const rowH=i=>isP?96:104+lines[i].length*32;
+  const H0=330,listY=H0+40+(R.rows.length?60:0);let H=listY+R.rows.reduce((a,_,i)=>a+rowH(i)+14,0)+(R.rows.length?0:200)+150;
+  cv.width=W;cv.height=Math.max(H,900);
+  x.fillStyle=C.cream;x.fillRect(0,0,W,cv.height);
+  x.fillStyle=C.dark;x.fillRect(0,0,W,H0);x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=2;for(let i=0;i<8;i++){x.beginPath();x.arc(W-110,80,60+i*38,0,Math.PI*2);x.stroke()}x.globalAlpha=1;
+  F(700,26);T((S.meta.nama||'Bangun Tani Bersama').toUpperCase(),M,74,'left',C.gold);
+  F(800,72);T(isP?'Rekap Piutang':'Rekap Titipan',M,160,'left','#fff');
+  F(500,28);T(tglStruk(Date.now()).replace(/\s+/g,' '),M,206,'left','#cfe5c5');
+  // total card
+  RR(M,236,W-2*M,150,26,'#fff');RR(M,236,14,150,7,isP?C.red:C.amber);
+  F(600,26);T(isP?'TOTAL BELUM LUNAS':'BARANG BELUM DIAMBIL',M+44,284,'left',C.mu);
+  F(800,62);T(isP?rp(R.tot):R.tot+' barang',M+44,356,'left',isP?C.red:C.ink);
+  F(600,28);T(isP?`${R.rows.length} orang · ${R.nota} nota`:`${R.rows.length} orang`,W-M-34,356,'right',C.mu);
+  let y=listY;
+  if(!R.rows.length){F(700,40);T(isP?'✅ Semua piutang lunas':'✅ Semua titipan sudah diambil',W/2,y+110,'center',C.dark2)}
+  else{F(700,22);T(isP?'URUT DARI YANG TERBESAR':'URUT DARI YANG PALING LAMA',M,y-18,'left',C.mu);
+   R.rows.forEach((o,i)=>{const h=rowH(i);const warn=isP?o.d>30:o.d>=7;RR(M,y,W-2*M,h,20,'#fff',warn?'#f2b8b5':null);
+    RR(M+22,y+22,52,52,26,warn?C.red:C.dark2);F(700,26);T(String(i+1),M+48,y+57,'center','#fff');
+    F(700,32);T(cut(o.n,W-2*M-420),M+96,y+52,'left',C.ink);
+    F(500,23);T(isP?`${o.c} nota · sejak ${o.d} hari lalu`:`${o.c} nota${o.utang>0?' · utang '+rp(o.utang):''}`,M+96,y+82,'left',C.mu);
+    if(isP){F(800,36);T(rp(o.v),W-M-28,y+60,'right',C.red)}else{F(800,30);T(o.q+' brg',W-M-28,y+52,'right',C.ink)}
+    const bd=o.d+' hari';F(700,20);const bw=x.measureText(bd).width+26;RR(W-M-28-bw,isP?y+70-0:y+64,bw,30,15,warn?'#fde3e1':'#eef3ea');T(bd,W-M-28-bw/2,(isP?y+70:y+64)+21,'center',warn?C.red:C.dark2);
+    if(!isP){F(500,24);lines[i].forEach((l,j)=>T(l,M+96,y+118+j*32,'left',C.ink))}
+    y+=h+14})}
+  F(500,22);T('Dibuat otomatis dari aplikasi kasir · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),W/2,cv.height-50,'center',C.mu);
+  return cv}
+async function rkShareImg(k){toast('Menyiapkan gambar…');try{const cv=await rkCanvas(k);const b64=cv.toDataURL('image/jpeg',0.92).split(',')[1];
+  const ok=await shareFile((k==='piu'?'Rekap-Piutang-':'Rekap-Titipan-')+new Date().toISOString().slice(0,10)+'.jpg',b64,'image/jpeg',rkCaption(k),'Kirim rekap','wa');if(!ok)toast('Gagal membagikan')}catch(e){toast('Gagal: '+((e&&e.message)||e))}}
+function rkWaNum(){return waNum62(cfg().wa||NUM_NEW)}
 // ---------- verifikasi invoice (kode + QR) ----------
 async function vKey(){if(!S.meta.vkey){const r=new Uint8Array(12);(crypto.getRandomValues?crypto.getRandomValues(r):r.forEach((_,i)=>r[i]=Math.random()*256|0));S.meta.vkey=Array.from(r).map(b=>b.toString(16).padStart(2,'0')).join('');try{await putMeta(true)}catch(e){}}return S.meta.vkey}
 async function sha256(str){const d=new TextEncoder().encode(str);if(crypto&&crypto.subtle)return new Uint8Array(await crypto.subtle.digest('SHA-256',d));let h1=0x811c9dc5,h2=0x1234567;const o=new Uint8Array(32);for(let i=0;i<d.length;i++){h1=Math.imul(h1^d[i],16777619)>>>0;h2=Math.imul(h2^d[i],2246822519)>>>0}for(let i=0;i<32;i++){o[i]=(i%2?h1:h2)>>>(i%4*8)&255;h1=Math.imul(h1^i,16777619)>>>0}return o}
@@ -2706,6 +2760,13 @@ function sheetHTML(){
     <button class="btn r" style="margin-top:16px" data-act="pkDel" data-id="${p.id}">Hapus catatan (stok dikembalikan)</button><button class="btn o" style="margin-top:10px" data-act="closeSheet">Tutup</button></div>`:'';}
   else if(s.type==='ocr')h=ocrSheetHTML(s);
   else if(s.type==='saran')h=saranSheetHTML(s);
+  else if(s.type==='rekap'){const isP=s.k==='piu';const num=cfg().wa||NUM_NEW;
+    h=`<h2>📤 Kirim rekap ${isP?'piutang':'barang titipan'}</h2><div class="bd">
+    <div class="card" style="margin:0 0 12px;white-space:pre-line;font-size:14px;line-height:1.45;max-height:220px;overflow:auto">${esc(rkCaption(s.k))}</div>
+    <button class="btn" data-act="rkImg" data-k="${s.k}" style="background:#25a244;border-color:#25a244">🖼 Kirim gambar + keterangan</button>
+    <div class="sub" style="margin:6px 0 14px;text-align:center">Pilih WhatsApp → chat WA toko. Gambarnya lengkap & gampang dibaca.</div>
+    <button class="btn o" data-act="rkTxt" data-k="${s.k}">💬 Kirim teks lengkap ke WA toko (${esc(num)})</button>
+    <div class="sub" style="margin-top:6px;text-align:center">Langsung kebuka chat ${esc(num)}. Nomor bisa diganti di Pengaturan struk.</div></div>`}
   else if(s.type==='titip'||s.type==='ambil'){const t=S.trx[s.id];const it=s.items;const isA=s.type==='ambil';
     h=`<h2>${isA?'✋ Barang diambil':'📦 Barang dititip'}</h2><div class="bd"><div class="sub" style="margin-bottom:6px">Nota #${t.no} · ${tgl(t.waktu)} · ${rp(t.total)}</div>
     ${isA?`<div class="lr"><span class="sub">Pemilik</span><b>${esc(t.pelanggan||'-')}</b></div>`:`<div class="fld"><label>Nama pembeli *</label><input id="ti_nama" value="${esc(t.pelanggan||'')}" placeholder="mis. Om Jefri"></div>`}
@@ -3054,6 +3115,9 @@ const A={
   cicilSave(e){saveCicil(e.dataset.then)},
   cicilDel(e){const t=S.trx[e.dataset.id];const c=(t.cicilan||[]).find(x=>x.id===e.dataset.c);if(!c)return;ask('Hapus cicilan?','Cicilan '+rp(c.jumlah)+' tanggal '+tgl(c.waktu)+' dihapus dari riwayat.','Hapus',async()=>{const nt={...t,cicilan:t.cicilan.filter(x=>x.id!==c.id)};nt.lunas=sisaOf({...nt,lunas:false})<=0;await putTrx(nt);toast('Cicilan dihapus')})},
   piuTab(e){U.piuTab=e.dataset.v;render()},
+  rkOpen(e){U.sheet={type:'rekap',k:e.dataset.k};render()},
+  rkImg(e){rkShareImg(e.dataset.k)},
+  async rkTxt(e){const t=rkFullText(e.dataset.k);try{await copyTxt(t)}catch(_){}try{location.href='https://wa.me/'+rkWaNum()+'?text='+encodeURIComponent(t)}catch(_){}},
   batalTrx(e){const t=S.trx[e.dataset.id];ask('Batalkan transaksi #'+t.no+'?','Stok barang akan dikembalikan dan transaksi gak dihitung di laporan.','Batalkan',async()=>{await putTrx({...t,status:'batal'});for(const i of t.items){if(!i.bid||!S.barang[i.bid]||isJasa(S.barang[i.bid]))continue;const b={...S.barang[i.bid]};b.stok=(+b.stok||0)+i.qty;await putBarang(b)}toast('Transaksi dibatalkan')})},
   hapusTrx(e){const id=e.dataset.id;ask('Hapus permanen?','Transaksi yang dibatalkan ini akan dihapus.','Hapus',()=>{delTrx(id);go('trx')})},
   shareWA(e){const t=S.trx[e.dataset.id];if(t)shareWA(t)},
