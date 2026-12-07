@@ -293,6 +293,7 @@ body.wide #lokpop{left:calc(var(--sideW,220px) + 30%)}
 .vgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
 .vgb{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 12px 10px;border:2px solid var(--bd);border-radius:14px;background:#fff;text-align:left}
 .vgb b{font-size:22px;line-height:1.1}
+.vgb .vgi{width:46px;height:46px;display:block;margin-bottom:2px}
 .vgb small{font-size:12px;color:var(--mu);font-weight:600}
 .vgb .p{font-weight:700;color:var(--g);font-size:14px;margin-top:2px}
 .vgb .st{font-size:11.5px;color:var(--mu)}.vgb .st.r{color:var(--red)}
@@ -1000,9 +1001,22 @@ const VG_RE=[
   {u:'in',re:/(\d+\s+\d\/\d|\d\/\d|\d+(?:[.,]\d+)?)\s*(?:"|''|”|inch|inc|in(?![a-z]))(?:\s*x\s*(\d+\s+\d\/\d|\d\/\d|\d+(?:[.,]\d+)?)\s*(?:"|''|”|inch)?)?/i}];
 const vgNum=s=>{s=String(s).trim().replace(',','.');const m=s.match(/^(\d+)\s+(\d)\/(\d)$/);if(m)return +m[1]+m[2]/m[3];const f=s.match(/^(\d)\/(\d)$/);if(f)return f[1]/f[2];return parseFloat(s)||0};
 let vgMemo={k:'',v:null};
-function vgInfo(){const all=Object.values(S.barang);const k=all.length+':'+all.reduce((a,b)=>a+String(b.nama||'').length+(b.img?1:0),0);if(vgMemo.k===k)return vgMemo.v;
+const VG_QRE=/(\d+(?:[.,]\d+)?)\s*(ml|cc|liter|ltr|lt|l|kg|gram|gr|g|ons)(?![a-z0-9])/i;
+function vgQty(nm){const m=String(nm).match(VG_QRE);if(!m)return null;const n=parseFloat(m[1].replace(',','.'))||0;const u=m[2].toLowerCase();
+  const vol=['ml','cc','liter','ltr','lt','l'].includes(u);let v=n*(['liter','ltr','lt','l','kg'].includes(u)?1000:u==='ons'?100:1);
+  const uu=vol?(u==='ml'||u==='cc'?'ml':'L'):(u==='kg'?'kg':u==='ons'?'ons':'g');return{m,v,kind:vol?'vol':'mass',lab:m[1].replace('.',',')+(uu==='L'?' L':uu==='kg'?' kg':uu==='ons'?' ons':' '+uu)}}
+function vgInfo(){const all=Object.values(S.barang);const k=all.length+':'+all.reduce((a,b)=>a+String(b.nama||'').length+(b.img?1:0)+String(b.grup||'').length,0);if(vgMemo.k===k)return vgMemo.v;
   const it={},fam={};
-  all.forEach(b=>{if(isTb(b))return;const nm=String(b.nama||'');for(const r of VG_RE){const m=nm.match(r.re);if(!m)continue;
+  // 1) grup manual
+  all.forEach(b=>{if(isTb(b)||!b.grup)return;const g=String(b.grup).trim();if(!g)return;const key='g:'+g.toLowerCase();const nm=String(b.nama||'');const q=vgQty(nm);
+    let lab=nm;const gl=g.toLowerCase();if(nm.toLowerCase().startsWith(gl))lab=nm.slice(g.length).replace(/^[\s\-–:]+/,'')||nm;
+    it[b.id]={key,fam:g,merk:'',lab:q&&lab===nm?q.lab:lab,v:q?q.v:(+b.harga||0)/1e6,kind:q?q.kind:'',man:true};(fam[key]=fam[key]||[]).push(b.id)});
+  all.forEach(b=>{if(isTb(b)||it[b.id])return;const nm=String(b.nama||'');
+    // 2) ukuran berat/isi (ml, L, g, kg) — satu kartu per nama produk
+    {const q=vgQty(nm);let hit=false;for(const r of VG_RE)if(r.re.test(nm)){hit=true;break}
+     if(q&&!hit){const base=nm.replace(q.m[0],' ').replace(/[\s\-–]+$/,'').replace(/^[\s\-–]+/,'').replace(/\s+/g,' ').trim();if(base){const key=base.toLowerCase()+'|q';
+       it[b.id]={key,fam:base,merk:'',lab:q.lab,v:q.v,kind:q.kind};(fam[key]=fam[key]||[]).push(b.id);return}}}
+    for(const r of VG_RE){const m=nm.match(r.re);if(!m)continue;
     let lab=r.u==='in'?(m[1].trim()+'"'+(m[2]?' x '+m[2].trim()+'"':'')):(m[1].replace('.',',')+r.u);
     const base=nm.replace(m[0],' ').replace(/[\s\-–]+$/,'').replace(/\s+/g,' ').trim();if(!base)break;
     const w=base.split(' ');const famN=w[0];const merk=w.slice(1).join(' ');const key=famN.toLowerCase()+'|'+r.u;
@@ -1018,13 +1032,20 @@ function vgSum(key){const ms=vgMembers(key),{it}=vgInfo();const pr=ms.map(b=>+b.
 function vgTile(key){const s=vgSum(key);return `<button class="tile vgt${s.q?' inc':''}" data-act="vgOpen" data-k="${esc(key)}">${s.q?`<span class="tq">${s.q}</span>`:''}${s.img?`<img class="timg" src="${esc(s.img)}" loading="lazy" alt="">`:''}<span class="tnm">${esc(s.fam)}</span><span class="vgs">${esc(s.sub)} ›</span><span class="tpr">${s.price}</span></button>`}
 function vgRow(key){const s=vgSum(key);return `<div class="row" data-act="vgOpen" data-k="${esc(key)}">${s.q?`<span class="qbadge">${s.q}</span>`:''}${s.img?`<img class="av avimg" src="${esc(s.img)}" alt="">`:`<div class="av">${esc(ini(s.fam))}</div>`}<div style="flex:1;min-width:0"><div class="nm">${esc(s.fam)}</div><div class="sub"><b style="color:var(--g)">${esc(s.sub)}</b> • ${s.price}</div></div>${I.chev}</div>`}
 function vgCard(key){const s=vgSum(key);return `<button class="mmc vgc${s.q?' on':''}${s.img?' hasimg':''}" data-act="vgOpen" data-k="${esc(key)}">${s.q?`<span class="mq">${s.q}</span>`:''}${s.img?`<img class="mimg" src="${esc(s.img)}" loading="lazy" alt="">`:''}<span class="mn">${esc(s.fam)}</span><span class="msz s-tb">${esc(s.sub)}</span><span class="mp">${s.price}</span></button>`}
+function vgIcon(kind,f,rank){const c=['#9ccc65','#66bb6a','#43a047','#2e7d32','#1b5e20'][Math.min(4,rank)];const sc=(0.42+0.58*f).toFixed(3);
+  const g=kind==='vol'?`<path d="M17 4h10v6l5 6v22a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3V16l5-6z" fill="${c}"/><rect x="16" y="1" width="12" height="5" rx="1.5" fill="#455a64"/><rect x="14" y="21" width="16" height="10" rx="1.5" fill="#fff" opacity=".85"/>`
+   :kind==='mass'?`<path d="M10 12c0-4 4-6 12-6s12 2 12 6l2 24c0 3-2 5-5 5H13c-3 0-5-2-5-5z" fill="${c}"/><path d="M14 9c2-2 14-2 16 0" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/><rect x="14" y="20" width="16" height="9" rx="1.5" fill="#fff" opacity=".85"/>`
+   :`<rect x="6" y="${34-28*f}" width="32" height="${6+28*f}" rx="3" fill="${c}"/>`;
+  return `<svg class="vgi" viewBox="0 0 44 44"><g transform="translate(22 42) scale(${kind?sc:1}) translate(-22 -42)">${g}</g></svg>`}
 function vgSheetHTML(st){const s=vgSum(st.k),{it}=vgInfo();const simple=isSimple();
+  const vs=s.ms.map(b=>it[b.id].v).filter(v=>v>0);const vmin=Math.min(...vs),vmax=Math.max(...vs);const fr=v=>!(v>0)||vmax<=vmin?0.6:(Math.log(v)-Math.log(vmin))/(Math.log(vmax)-Math.log(vmin));
+  const ranks=[...new Set(s.ms.map(b=>it[b.id].v))].sort((a,b)=>a-b);const rk=v=>{const i=ranks.indexOf(v),n=ranks.length;return n<=1?2:Math.round(i*4/(n-1))};
   const list=s.ms.filter(b=>!st.m||it[b.id].merk.toLowerCase()===st.m.toLowerCase());
   return `<h2>${esc(s.fam)}</h2><div class="bd">
   ${s.merks.length>1?`<div class="sub" style="margin-bottom:6px">Merk</div><div class="chips vgm" style="padding:0 0 10px;flex-wrap:wrap"><button class="chip ${!st.m?'on':''}" data-act="vgMerk" data-m="">Semua</button>${s.merks.map(m=>`<button class="chip ${st.m===m?'on':''}" data-act="vgMerk" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>`:''}
-  <div class="sub" style="margin-bottom:6px">Pilih ukuran</div>
-  <div class="vgg">${list.map(b=>{const x=it[b.id],q=U.cart[b.id]||0,habis=!isJasa(b)&&(+b.stok||0)<=0;return `<button class="vgb${q?' on':''}${habis&&!simple?' dim':''}" data-act="vgAdd" data-id="${b.id}">${q?`<span class="tq">${q}</span>`:''}<b>${esc(x.lab)}</b>${!st.m&&s.merks.length>1&&x.merk?`<small>${esc(x.merk)}</small>`:''}<span class="p">${rp(b.harga)}</span>${simple?'':`<span class="st${habis?' r':''}">${isJasa(b)?'∞':habis?'habis':'sisa '+(+b.stok||0)}</span>`}</button>`}).join('')}</div>
-  <button class="btn" style="margin-top:14px" data-act="closeSheet">Selesai${s.q?' · '+s.q+' di keranjang':''}</button></div>`}
+  <div class="sub" style="margin-bottom:6px">Pilih ukuran <span style="color:var(--g);font-weight:700">· kecil → besar</span></div>
+  <div class="vgg">${list.map(b=>{const x=it[b.id],q=U.cart[b.id]||0,habis=!isJasa(b)&&(+b.stok||0)<=0;return `<button class="vgb${q?' on':''}${habis&&!simple?' dim':''}" data-act="vgAdd" data-id="${b.id}">${q?`<span class="tq">${q}</span>`:''}${x.man&&!x.kind?'':vgIcon(x.kind,fr(x.v),rk(x.v))}<b>${esc(x.lab)}</b>${!st.m&&s.merks.length>1&&x.merk?`<small>${esc(x.merk)}</small>`:''}<span class="p">${rp(b.harga)}</span>${simple?'':`<span class="st${habis?' r':''}">${isJasa(b)?'∞':habis?'habis':'sisa '+(+b.stok||0)}</span>`}</button>`}).join('')}</div>
+  <button class="btn" style="margin-top:14px" data-act="closeSheet">Selesai${s.q?' · '+s.q+' di keranjang':''}</button>${!simple&&String(st.k).startsWith('g:')?`<button class="btn o" style="margin-top:8px;border-style:dashed" data-act="vgSplit" data-k="${esc(st.k)}">Pisahkan grup ini</button>`:''}</div>`}
 /* ===== MODE MAMA (kasir simpel) ===== */
 let mmMemo={k:'',v:{}};
 function mmSizeVal(n){const m=String(n).match(/(\d+(?:[.,]\d+)?)\s*(ml|cc|ltr|lt|liter|l|gram|gr|g|kg|ons)(?![a-z])/i);if(!m)return null;let v=parseFloat(m[1].replace(',','.'));const u=m[2].toLowerCase();
@@ -1213,8 +1234,8 @@ barang(){
   if(U.bsel){const n=U.bsel.size,all=list.length&&list.every(b=>U.bsel.has(b.id));
     return{top:`<button class="ib" data-act="bselOff">✕</button><h1>${n} dipilih</h1><button class="pill" data-act="bselAll">${all?'Batal pilih semua':'Pilih semua ('+list.length+')'}</button>`,
     body:`<div class="search"><div class="sbox">${I.search}<input id="bq" type="search" placeholder="Cari nama atau kode barang" value="${esc(U.bq)}" data-in="bq" autocomplete="off"></div></div>${catChips(U.bcat,'bcat')}<div id="blist">${barangRowsHTML(list)}</div><div style="height:16px"></div>`,
-    foot:`<button class="btn r" data-act="bselDel" ${n?'':'disabled'}>Hapus ${n} barang</button>`}}
-  return{top:`<button class="ib" data-act="openDrawer">${I.menu}</button><h1>Barang <span class="sub" style="font-weight:500">${Object.keys(S.barang).length} item</span></h1><button class="pill" data-act="bselOn">☑ Pilih</button><button class="pill" data-act="importOpen">⬆ Import Excel</button><input type="file" id="impFile" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">`,
+    foot:`<div class="g2"><button class="btn o" data-act="bselJoin" ${n>=2?'':'disabled'}>🔗 Gabung ${n} jadi 1</button><button class="btn r" data-act="bselDel" ${n?'':'disabled'}>Hapus ${n} barang</button></div>`}}
+  return{top:`<button class="ib" data-act="openDrawer">${I.menu}</button><h1>Barang <span class="sub" style="font-weight:500">${Object.keys(S.barang).length} item</span></h1><button class="pill" data-act="bselOn">☑ Pilih</button><button class="pill" data-act="phOpen">📄 PDF Harga</button><button class="pill" data-act="importOpen">⬆ Import Excel</button><input type="file" id="impFile" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">`,
   body:`${pakuOldBanner()}<div class="search"><div class="sbox">${I.search}<input id="bq" type="search" placeholder="Cari nama atau kode barang" value="${esc(U.bq)}" data-in="bq" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></div></div>${catChips(U.bcat,'bcat')}
   <div id="blist">${barangRowsHTML(list)}</div><div style="height:16px"></div>`,
   foot:`<button class="btn" data-act="newBarang">Tambah Barang</button>`};
@@ -1499,6 +1520,7 @@ cd(){
 
   <div class="sec" style="padding-left:0;margin-top:14px">Info pembayaran di layar (QRIS & transfer)</div>
   ${chk('showPayInfo','Tampilkan QRIS / nomor rekening saat pilih metode bayar')}
+  <label class="chk" style="margin-top:10px"><input type="checkbox" data-cdc="doneList" ${CD.doneList!==false?'checked':''}> Tampilkan daftar belanjaan di layar Terima kasih</label>
   <label class="chk" style="margin-top:10px"><input type="checkbox" data-cdc="qrisDyn" ${CD.qrisDyn!==false?'checked':''}> QRIS otomatis isi nominal (pembeli gak perlu ketik jumlah)</label>
   <div class="card" style="margin:10px 0 0;display:flex;gap:12px;align-items:center"><img src="${QRIS_IMG}" style="width:76px;height:76px;image-rendering:pixelated;border:6px solid #fff;outline:1px solid var(--bd);border-radius:6px"><div style="min-width:0"><b>${esc(QRIS_INFO.nama)}</b><div class="sub">NMID ${esc(QRIS_INFO.nmid)} · ${esc(QRIS_INFO.terminal)}</div><div class="sub">QRIS statis, pembeli ketik nominal sendiri</div></div></div>
   <div class="fld" style="margin-top:10px"><label>Rekening transfer (satu per baris: Bank | Nomor | Atas nama)</label><textarea id="cd_banks" rows="4" data-cd="banks">${esc(CD.banks||'')}</textarea></div>
@@ -2142,7 +2164,7 @@ function cdCfg(){return{...CD,media:CD.media.map(m=>({type:m.type,uri:m.uri||'',
 function cdLive(){
   if(U.cdSim)return cdSimLive(U.cdSim);
   if(!U.user)return{mode:'idle'};
-  if(U.view==='sukses'&&U.lastTrx&&S.trx[U.lastTrx]){const t=S.trx[U.lastTrx];return{mode:'done',id:t.id+':'+(t.editCount||0),kembali:Math.max(0,(t.kembali||0)-(t.preKembali||0)),kasir:t.kasir||'',...notaQrLive(t),nota:trxCode(t),total:t.total}}
+  if(U.view==='sukses'&&U.lastTrx&&S.trx[U.lastTrx]){const t=S.trx[U.lastTrx];return{mode:'done',id:t.id+':'+(t.editCount||0),kembali:Math.max(0,(t.kembali||0)-(t.preKembali||0)),kasir:t.kasir||'',...notaQrLive(t),nota:trxCode(t),total:t.total,items:CD.doneList===false?[]:(t.items||[]).map(i=>({nama:i.tb?i.nama+' · '+beratLabel(i.kg):i.nama,qty:i.qty,harga:i.harga})),disc:t.disc||0}}
   if(U.view==='trxDetail'&&CD.showOldNota!==false&&U.detail&&S.trx[U.detail]&&S.trx[U.detail].status!=='batal')return notaLive(S.trx[U.detail]);
   const t=totals();if(!t.l.length)return{mode:'idle'};
   const E=payInfo();const due=E?t.total-E.paid:t.total;
@@ -2184,7 +2206,7 @@ function cdSimLive(k){const items=[{nama:'Abacel 100ml',qty:2,harga:40000},{nama
   if(k==='cart')return{mode:'cart',items,sub:tot,total:tot,due:tot,bayar:0,kasir:U.user?U.user.nama:'Kasir'};
   if(k==='pay')return{mode:'pay',items,sub:tot,total:tot,due:tot,bayar:500000,qrisStr:qrisDynOn()?qrisDyn(tot):'',kasir:U.user?U.user.nama:'Kasir'};
   if(k==='nota'){const t={id:'sim',no:123,waktu:Date.now()-864e5,items:items.map(i=>({...i})),sub:tot,total:tot,metode:'Cash',pelanggan:'Om Jefri'};const L=notaLive(t);L.qrWait=false;L.qrOff=false;L.qr=cloudOn()?nqUrlOf('contoh-nota.jpg'):'https://contoh.nota/BTB-123';return L}
-  if(k==='done'){const t={id:'sim',no:123,waktu:Date.now(),items:items.map(i=>({...i})),total:tot,metode:'Cash'};return{mode:'done',id:'sim'+Math.floor(Date.now()/60000),kembali:40000,qr:CD.showQr!==false?(cloudOn()?nqUrlOf('contoh-nota.jpg'):'https://contoh.nota/BTB-123'):'',nota:trxCode(t),total:tot}}return{mode:'idle'}}
+  if(k==='done'){const t={id:'sim',no:123,waktu:Date.now(),items:items.map(i=>({...i})),total:tot,metode:'Cash'};return{mode:'done',id:'sim'+Math.floor(Date.now()/60000),kembali:40000,items:CD.doneList===false?[]:items,qr:CD.showQr!==false?(cloudOn()?nqUrlOf('contoh-nota.jpg'):'https://contoh.nota/BTB-123'):'',nota:trxCode(t),total:tot}}return{mode:'idle'}}
 /* ===== Kasir dari HP → layar TV tablet (Supabase Realtime broadcast) ===== */
 const RT=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('kasirtoko_rt'))||{}}catch(e){}
   let dev='';try{dev=localStorage.getItem('kasirtoko_dev')||'';if(!dev){dev='d'+Math.random().toString(36).slice(2,10);localStorage.setItem('kasirtoko_dev',dev)}}catch(e){dev='d'+Date.now()}
@@ -2486,6 +2508,47 @@ async function shareFile(filename,b64,mime,text,title,kind){
   try{const a=document.createElement('a');a.href='data:'+mime+';base64,'+b64;a.download=filename;document.body.appendChild(a);a.click();a.remove();if(text&&kind==='wa'){try{await navigator.clipboard.writeText(text)}catch(e){}}return true}catch(e){}
   return false;
 }
+// ---------- PDF daftar harga (urut abjad) ----------
+function phItems(opt){return Object.values(S.barang).filter(b=>b&&b.nama&&(+b.harga||0)>0&&(opt.jasa||!isJasa(b)||b.timbang)).map(b=>{const sat=b.timbang?'/kg':(b.satuan&&b.satuan!=='pcs'?'/'+b.satuan:'');return{n:String(b.nama).trim(),h:+b.harga,s:sat}})
+  .sort((a,b)=>a.n.localeCompare(b.n,'id',{sensitivity:'base',numeric:true}))}
+async function phCanvases(opt){await document.fonts.ready;const L=phItems(opt);const W=1240,H=1754,M=70,GAP=50,colW=(W-2*M-GAP)/2,RH=opt.big?52:44,FS=opt.big?25:21;
+  const top0=230,bot=H-90;const pages=[];let cv,x,col,y,pg=0;
+  const F=(w,z)=>x.font=`${w} ${z}px Inter, system-ui, sans-serif`;
+  const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);pg++;
+    x.fillStyle='#1f5a30';x.fillRect(0,0,W,12);F(800,46);x.fillStyle='#14261a';x.fillText('DAFTAR HARGA',M,100);
+    F(600,24);x.fillStyle='#4a6a55';x.fillText((S.meta.nama||'Bangun Tani Bersama')+' · per '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),M,140);
+    F(500,20);x.textAlign='right';x.fillText(L.length+' barang · urut abjad',W-M,100);x.textAlign='left';
+    x.fillStyle='#1f5a30';x.fillRect(M,170,W-2*M,3);
+    pages.push(cv);col=0;y=top0};
+  const cut=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…'};
+  const nextSlot=(h)=>{if(y+h>bot){if(col===0){col=1;y=top0}else newPage()}};
+  newPage();let last='';let k=0;
+  for(const it of L){const ch=(it.n[0]||'#').toUpperCase();const letter=/[A-Z]/.test(ch)?ch:'#';
+    if(letter!==last){nextSlot(RH*2);if(y>top0)y+=10;const cx=M+col*(colW+GAP);x.fillStyle='#e8f1e4';x.fillRect(cx,y,colW,RH-6);F(800,FS+4);x.fillStyle='#1f5a30';x.fillText(letter,cx+14,y+RH-18);y+=RH;last=letter;k=0}
+    nextSlot(RH);const cx=M+col*(colW+GAP);if(k%2){x.fillStyle='#f6f8f4';x.fillRect(cx,y,colW,RH)}
+    F(700,FS);const pr=rp(it.h)+it.s;const pw=x.measureText(pr).width;x.fillStyle='#14261a';x.textAlign='right';x.fillText(pr,cx+colW-10,y+RH-14);x.textAlign='left';
+    F(500,FS);const nm=cut(it.n,colW-pw-40);x.fillText(nm,cx+10,y+RH-14);
+    const nw=x.measureText(nm).width;x.strokeStyle='#c9d3c4';x.setLineDash([2,6]);x.lineWidth=2;x.beginPath();x.moveTo(cx+18+nw,y+RH-18);x.lineTo(cx+colW-pw-22,y+RH-18);x.stroke();x.setLineDash([]);
+    y+=RH;k++}
+  pages.forEach((c,i)=>{const g=c.getContext('2d');g.font='500 18px Inter, system-ui, sans-serif';g.fillStyle='#7a8a80';g.textAlign='center';g.fillText('Hal '+(i+1)+' / '+pages.length+' · Harga dapat berubah sewaktu-waktu',W/2,H-40);g.textAlign='left'});
+  return pages}
+function phPdf(pages){const enc=new TextEncoder();const parts=[];let len=0;const offs=[];
+  const push=(d)=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length};
+  const n=pages.length;const obj=(i,body)=>{offs[i]=len;push(i+' 0 obj\n');body();push('\nendobj\n')};
+  push('%PDF-1.4\n%\xff\xff\n');
+  const kids=[];for(let i=0;i<n;i++)kids.push((3+i*3)+' 0 R');
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`));
+  pages.forEach((c,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=atob(c.toDataURL('image/jpeg',0.9).split(',')[1]);const bin=new Uint8Array(jpg.length);for(let k=0;k<jpg.length;k++)bin[k]=jpg.charCodeAt(k);
+    obj(pid,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im${i} ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
+    const cs=`q 595.28 0 0 841.89 0 0 cm /Im${i} Do Q`;obj(cid,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(iid,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n`);push(bin);push('\nendstream')})});
+  const tot=3+n*3;const xo=len;let xr=`xref\n0 ${tot}\n0000000000 65535 f \n`;for(let i=1;i<tot;i++)xr+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(xr+`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF`);
+  const out=new Uint8Array(len);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+function u8b64(u){let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+async function phMake(opt){toast('Menyiapkan PDF…');try{const pages=await phCanvases(opt);const pdf=phPdf(pages);const name='Daftar-Harga-'+new Date().toISOString().slice(0,10)+'.pdf';
+  const ok=await shareFile(name,u8b64(pdf),'application/pdf','Daftar harga '+(S.meta.nama||'Bangun Tani Bersama'),'Simpan / bagikan PDF','file');if(ok===false)toast('Gagal menyimpan PDF')}catch(e){toast('Gagal: '+((e&&e.message)||e))}}
 // ---------- rekap piutang & titipan ke WA toko ----------
 function rkPiu(){const g={};Object.values(S.trx).filter(x=>x.piutang&&x.status!=='batal'&&sisaOf(x)>0).forEach(x=>{const k=(x.pelanggan||'Tanpa nama').trim()||'Tanpa nama';const o=g[k]||(g[k]={n:k,v:0,c:0,w:Infinity});o.v+=sisaOf(x);o.c++;o.w=Math.min(o.w,x.waktu)});
   const rows=Object.values(g).map(o=>({...o,d:tiDays(o.w)})).sort((a,b)=>b.v-a.v);return{rows,tot:rows.reduce((a,o)=>a+o.v,0),nota:rows.reduce((a,o)=>a+o.c,0)}}
@@ -2689,6 +2752,7 @@ function sheetHTML(){
     <input type="file" id="pimg_file" accept="image/*" style="display:none"></div>
   <div class="fld"><label>Nama barang *</label><input id="f_nama" value="${esc(b.nama)}"></div>
   <div class="fld"><label>Kode / barcode</label><input id="f_kode" value="${esc(b.kode)}"></div>
+  <div class="fld"><label>Gabung jadi 1 kartu (grup varian) <span class="sub">— opsional</span></label><input id="f_grup" list="dl_grup" placeholder="mis. Pupuk NPK" value="${esc(b.grup||'')}"><datalist id="dl_grup">${[...new Set(Object.values(S.barang).map(x=>x.grup).filter(Boolean))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="sub" style="margin-top:4px">Barang dengan nama grup yang sama tampil jadi satu, dipencet muncul pilihannya. Ukuran ml/L/g/kg sudah otomatis digabung.</div></div>
   <div class="fld"><label>Kategori</label><select id="f_kat"><option value="">— tanpa kategori —</option>${(S.meta.kategori||[]).map(c=>`<option ${b.kategori===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
   <div class="g2"><div class="fld"><label>Harga jual *</label><input id="f_harga" inputmode="numeric" value="${b.harga||''}"></div><div class="fld"><label>Harga dasar (modal)</label><input id="f_dasar" inputmode="numeric" value="${b.dasar||''}"></div></div>
   <div class="g2"><div class="fld"><label>Stok</label><input id="f_stok" inputmode="numeric" value="${b.stok??''}"></div><div class="fld"><label>Satuan</label><input id="f_sat" value="${esc(b.satuan||'pcs')}"></div></div>
@@ -2773,6 +2837,14 @@ function sheetHTML(){
     <button class="btn r" style="margin-top:16px" data-act="pkDel" data-id="${p.id}">Hapus catatan (stok dikembalikan)</button><button class="btn o" style="margin-top:10px" data-act="closeSheet">Tutup</button></div>`:'';}
   else if(s.type==='ocr')h=ocrSheetHTML(s);
   else if(s.type==='saran')h=saranSheetHTML(s);
+  else if(s.type==='vgjoin'){h=`<h2>🔗 Gabung jadi 1 kartu</h2><div class="bd"><div class="sub" style="margin-bottom:8px">${s.ids.length} barang: ${esc(s.ids.slice(0,6).map(id=>S.barang[id]&&S.barang[id].nama).join(', '))}${s.ids.length>6?'…':''}</div>
+    <div class="fld"><label>Nama kartu</label><input id="f_vgj" value="${esc(s.nm)}"></div><div class="sub">Di kasir tampil 1 kartu "<b>${esc(s.nm)}</b>". Dipencet → muncul pilihan, urut dari kecil ke besar.</div>
+    <button class="btn" style="margin-top:12px" data-act="vgJoinSave">Gabungkan</button></div>`}
+  else if(s.type==='pdfharga'){const o=U.ph||(U.ph={big:true,jasa:false});const n=phItems(o).length;
+    h=`<h2>📄 PDF daftar harga</h2><div class="bd"><div class="sub" style="margin-bottom:10px">Urut abjad A–Z, siap dicetak (A4, 2 kolom). ${n} barang.</div>
+    <label class="chk"><input type="checkbox" data-phk="big" ${o.big?'checked':''}> Huruf besar (lebih gampang dibaca)</label>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" data-phk="jasa" ${o.jasa?'checked':''}> Ikutkan jasa</label>
+    <button class="btn" style="margin-top:14px" data-act="phGo">⬇ Download / bagikan PDF</button></div>`}
   else if(s.type==='rekap'){const isP=s.k==='piu';const num=cfg().wa||NUM_NEW;
     h=`<h2>📤 Kirim rekap ${isP?'piutang':'barang titipan'}</h2><div class="bd">
     <div class="card" style="margin:0 0 12px;white-space:pre-line;font-size:14px;line-height:1.45;max-height:220px;overflow:auto">${esc(rkCaption(s.k))}</div>
@@ -3080,6 +3152,11 @@ const A={
   bselOn(){U.bsel=new Set();render()},bselOff(){U.bsel=null;render()},
   bselTog(e){const id=e.dataset.id;U.bsel.has(id)?U.bsel.delete(id):U.bsel.add(id);render()},
   bselAll(){const list=filterBarang(U.bq,U.bcat);const all=list.every(b=>U.bsel.has(b.id));list.forEach(b=>all?U.bsel.delete(b.id):U.bsel.add(b.id));render()},
+  bselJoin(){const ids=[...U.bsel].filter(id=>S.barang[id]);if(ids.length<2){toast('Pilih minimal 2 barang');return}
+    const ns=ids.map(id=>String(S.barang[id].nama||''));let pre=ns[0];for(const n of ns)while(pre&&!n.toLowerCase().startsWith(pre.toLowerCase()))pre=pre.slice(0,-1);pre=pre.replace(/[\s\-–]+\S*$/,'').trim()||pre.trim();
+    U.sheet={type:'vgjoin',ids,nm:S.barang[ids[0]].grup||pre||ns[0].split(' ')[0]};render()},
+  async vgJoinSave(){const st=U.sheet;const g=val('f_vgj').trim();if(!g){toast('Isi nama grup');return}for(const id of st.ids){const b=S.barang[id];if(b)await putBarang({...b,grup:g})}U.sheet=null;U.bsel=null;toast(st.ids.length+' barang digabung jadi "'+g+'"');render()},
+  async vgSplit(e){const k=e.dataset.k;const ms=vgMembers(k);if(!confirm('Pisahkan lagi '+ms.length+' barang ini jadi kartu sendiri-sendiri?'))return;for(const b of ms)if(b.grup){const nb={...b};delete nb.grup;await putBarang(nb)}U.sheet=null;toast('Grup dipisah');render()},
   bselDel(){const ids=[...U.bsel].filter(id=>S.barang[id]);if(!ids.length)return;const nm=ids.slice(0,3).map(id=>S.barang[id].nama).join(', ')+(ids.length>3?' dan '+(ids.length-3)+' lainnya':'');
     ask('Hapus '+ids.length+' barang?',nm+' bakal dihapus dari daftar. Riwayat transaksi tetap aman.','Hapus '+ids.length,async()=>{toast('Menghapus '+ids.length+' barang…');for(const id of ids){try{await delBarang(id)}catch(e){}}U.bsel=null;render();toast(ids.length+' barang dihapus')})},
   vgOpen(e){const k=e.dataset.k;const {it}=vgInfo();const q=norm(U.q);const s=vgSum(k);const m=s.merks.find(mm=>q&&q.split(' ').some(t=>t.length>=3&&norm(mm).includes(t)))||'';U.sheet={type:'vg',k,m};render()},
@@ -3104,7 +3181,7 @@ const A={
   newBarang(){U.sheet={type:'barang',isNew:true,b:{id:uid(),nama:'',kode:'',kategori:U.bcat!=='all'?U.bcat:'',harga:'',dasar:'',stok:'',satuan:'pcs'}};render()},
   editBarang(e){const b=S.barang[e.dataset.id];if(!b)return;U.sheet={type:'barang',isNew:false,b:{...b}};render()},
   saveBarang(){const b=U.sheet.b;const nama=val('f_nama').trim();if(!nama){toast('Nama barang wajib diisi');return}
-    const nb={...b,timbang:false,ukuran:undefined,tbStok:undefined,id:b.id,nama,kode:val('f_kode').trim(),kategori:val('f_kat'),harga:num(val('f_harga')),dasar:num(val('f_dasar')),stok:num(val('f_stok')),satuan:val('f_sat').trim()||'pcs',rak:(()=>{const k=val('f_rk'),r=val('f_rb');return k==='LT'?'LT':k?k+(r||''):''})(),minStok:num(val('f_min')),jasa:!!(document.getElementById('f_jasa')||{}).checked};
+    const nb={...b,timbang:false,ukuran:undefined,tbStok:undefined,id:b.id,nama,kode:val('f_kode').trim(),kategori:val('f_kat'),harga:num(val('f_harga')),dasar:num(val('f_dasar')),stok:num(val('f_stok')),satuan:val('f_sat').trim()||'pcs',grup:(document.getElementById('f_grup')?val('f_grup').trim():(b.grup||''))||undefined,rak:(()=>{const k=val('f_rk'),r=val('f_rb');return k==='LT'?'LT':k?k+(r||''):''})(),minStok:num(val('f_min')),jasa:!!(document.getElementById('f_jasa')||{}).checked};
     nb.rakSet=nb.rak!==lokAuto(nb);if(!nb.rakSet)nb.rak=lokAuto(nb);
     if((document.getElementById('f_tb')||{}).checked){nb.timbang=true;nb.ukuran=val('f_uk').split(',').map(x=>x.trim()).filter(Boolean);nb.satuan='kg';nb.tbStok=val('f_stok').trim()!=='';nb.stok=nb.tbStok?+String(val('f_stok')).replace(',','.')||0:0}
     const fb=U.sheet.fromBeli,fo=U.sheet.fromOcr;U.sheet=null;if(fb&&U.bf){U.bf.items[nb.id]={qty:1,harga:nb.dasar||0};U.bf.q=''}putBarang(nb);if(fo){const r=fo.st.rows[fo.i];r.bid=nb.id;r.on=true;r.sc=1;r.picked=true;U.sheet=fo.st;render()}toast('Barang disimpan')},
@@ -3129,6 +3206,9 @@ const A={
   cicilDel(e){const t=S.trx[e.dataset.id];const c=(t.cicilan||[]).find(x=>x.id===e.dataset.c);if(!c)return;ask('Hapus cicilan?','Cicilan '+rp(c.jumlah)+' tanggal '+tgl(c.waktu)+' dihapus dari riwayat.','Hapus',async()=>{const nt={...t,cicilan:t.cicilan.filter(x=>x.id!==c.id)};nt.lunas=sisaOf({...nt,lunas:false})<=0;await putTrx(nt);toast('Cicilan dihapus')})},
   piuTab(e){U.piuTab=e.dataset.v;render()},
   rkOpen(e){U.sheet={type:'rekap',k:e.dataset.k};render()},
+  phOpen(){U.sheet={type:'pdfharga'};render()},
+  phTog(e){const o=U.ph||(U.ph={big:true,jasa:false});o[e.dataset.k]=!!e.checked;render()},
+  phGo(){phMake(U.ph||{big:true,jasa:false})},
   rkImg(e){rkShareImg(e.dataset.k)},
   async rkTxt(e){const t=rkFullText(e.dataset.k);try{await copyTxt(t)}catch(_){}try{location.href='https://wa.me/'+rkWaNum()+'?text='+encodeURIComponent(t)}catch(_){}},
   batalTrx(e){const t=S.trx[e.dataset.id];ask('Batalkan transaksi #'+t.no+'?','Stok barang akan dikembalikan dan transaksi gak dihitung di laporan.','Batalkan',async()=>{await putTrx({...t,status:'batal'});for(const i of t.items){if(!i.bid||!S.barang[i.bid]||isJasa(S.barang[i.bid]))continue;const b={...S.barang[i.bid]};b.stok=(+b.stok||0)+i.qty;await putBarang(b)}toast('Transaksi dibatalkan')})},
@@ -3211,6 +3291,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='pimg_file'&&t.files&&t.files[0]){prodImgSet(t.files[0]);return}
+  if(t.dataset&&t.dataset.phk){const o=U.ph||(U.ph={big:true,jasa:false});o[t.dataset.phk]=t.checked;render();return}
   if(t.dataset&&t.dataset.camon){CAM.on=t.checked;camSave();if(CAM.on)camConnect();else{for(const k in CAM.peers)camPeerClose(k);camStopStream();if(!CAM.view)camStop()}render();return}
   if(t.dataset&&t.dataset.camf){CAM.facing=t.value;camSave();if(CAM.stream)camRestartStream();return}
   if(t.id==='ocr_file'&&t.files&&t.files[0]){ocrRun(t.files[0]);return}
