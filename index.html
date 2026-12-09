@@ -2077,7 +2077,7 @@ async function hydratePreviews(){
   for(const el of document.querySelectorAll('.paper-img[data-prev]')){
     const t=PREV_T[el.dataset.prev];if(!t)continue;
     const sig=JSON.stringify([cfg(),t,S.meta.nama,S.meta.alamat]);let url=prevCache.get(sig);
-    if(!url){const cv=await renderStrukCanvas(t,{scale:2});if(my!==hydT)return;url=cv.toDataURL('image/png');if(prevCache.size>20)prevCache.clear();prevCache.set(sig,url)}
+    if(!url){const cv=await renderStrukCanvas(t,{scale:3});if(my!==hydT)return;url=cv.toDataURL('image/png');if(prevCache.size>20)prevCache.clear();prevCache.set(sig,url)}
     if(document.body.contains(el))el.innerHTML=`<img class="pimg" src="${url}" style="width:100%;display:block">`;
   }
 }
@@ -2229,7 +2229,7 @@ async function nqUpload(blob,name){const c=CL.cfg;const path=name;
 function nqGet(t){const k=t.id+':'+(t.editCount||0);let e=NQ.map[k];if(e)return e;
   e=NQ.map[k]={st:'wait',url:''};const rnd=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
   const to=setTimeout(()=>{if(e.st==='wait'){e.st='err';NQ.err='Upload kelamaan (internet lambat?)';cdPushSoon()}},15000);
-  (async()=>{try{const cv=await renderInvoice([t]);const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.86));
+  (async()=>{try{const cv=await renderInvoice([t]);const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.93));
     const url=await nqUpload(blob,rnd+'.jpg');if(e.st==='err'&&!NQ.map[k])return;e.st='ok';e.url=url;NQ.err=''}
     catch(er){e.st='err';NQ.err=(er&&er.message)||String(er)}clearTimeout(to);cdPushSoon();if(U.view==='cd')render()})();
   return e}
@@ -2517,7 +2517,7 @@ async function tkPrint(t){const BT=getBT();if(!BT){toast('Print Bluetooth cuma b
   try{const cv=await renderTokenCanvas(t,{rotate:true,mono:true});const b=[0x1b,0x40];pushRaster(b,canvasToRaster(cv));b.push(0x1b,0x64,Math.max(2,Math.min(10,+cfg().feed||3)));
     let all=[];const n=Math.max(1,Math.min(3,+cfg().copies||1));for(let i=0;i<n;i++)all=all.concat(b);await BT.print({address:p.address,data:toB64(all)});toast('Struk token tercetak ✓')}
   catch(e){toast((e&&e.message)||'Gagal print')}finally{printing=false}}
-async function tkShare(t){toast('Menyiapkan struk…');try{const cv=await renderTokenCanvas(t,{scale:2});const pad=40;const o=document.createElement('canvas');o.width=cv.width+pad*2;o.height=cv.height+pad*2;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(cv,pad,pad);
+async function tkShare(t){toast('Menyiapkan struk…');try{const cv=await renderTokenCanvas(t,{scale:3});const pad=60;const o=document.createElement('canvas');o.width=cv.width+pad*2;o.height=cv.height+pad*2;const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(cv,pad,pad);
   const txt=S.meta.tkFull?`Token listrik ${rp(t.nominal)}${t.nama?' a.n. '+t.nama:''}\nID Pel: ${t.idpel||'-'}\nTOKEN: *${fmtToken(t.token)}*${t.kwh?'\nkWh: '+t.kwh:''}\n\nTerima kasih — ${S.meta.nama}`:`TOKEN: *${fmtToken(t.token)}*\nHarga: ${rp(t.harga)}\n\nTerima kasih — ${S.meta.nama}`;
   await shareFile('Token-'+tokenCode(t)+'.png',o.toDataURL('image/png').split(',')[1],'image/png',txt,'Bagikan token','wa')}catch(e){toast('Gagal: '+((e&&e.message)||e))}}
 async function tkHydrateDetail(){const el=document.getElementById('tkPrevD');const x=S.token[U.tkDetail];if(!el||!x)return;const cv=await renderTokenCanvas(x,{scale:2});const e2=document.getElementById('tkPrevD');if(e2)e2.innerHTML=`<img src="${cv.toDataURL('image/png')}" style="width:100%;display:block">`}
@@ -2564,7 +2564,7 @@ function phItems(opt){return Object.values(S.barang).filter(b=>b&&b.nama&&(+b.ha
 async function phCanvases(opt){await document.fonts.ready;const L=phItems(opt);const W=1240,H=1754,M=70,GAP=50,colW=(W-2*M-GAP)/2,RH=opt.big?52:44,FS=opt.big?25:21;
   const top0=230,bot=H-90;const pages=[];let cv,x,col,y,pg=0;
   const F=(w,z)=>x.font=`${w} ${z}px Inter, system-ui, sans-serif`;
-  const newPage=()=>{cv=document.createElement('canvas');cv.width=W;cv.height=H;x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);pg++;
+  const newPage=()=>{cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;x=cv.getContext('2d');x.scale(2,2);x.fillStyle='#fff';x.fillRect(0,0,W,H);pg++;
     x.fillStyle='#1f5a30';x.fillRect(0,0,W,12);F(800,46);x.fillStyle='#14261a';x.fillText('DAFTAR HARGA',M,100);
     F(600,24);x.fillStyle='#4a6a55';x.fillText((S.meta.nama||'Bangun Tani Bersama')+' · per '+new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}),M,140);
     F(500,20);x.textAlign='right';x.fillText(L.length+' barang · urut abjad',W-M,100);x.textAlign='left';
@@ -2589,7 +2589,7 @@ function phPdf(pages){const enc=new TextEncoder();const parts=[];let len=0;const
   const kids=[];for(let i=0;i<n;i++)kids.push((3+i*3)+' 0 R');
   obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2,()=>push(`<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${n} >>`));
-  pages.forEach((c,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=atob(c.toDataURL('image/jpeg',0.9).split(',')[1]);const bin=new Uint8Array(jpg.length);for(let k=0;k<jpg.length;k++)bin[k]=jpg.charCodeAt(k);
+  pages.forEach((c,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const jpg=atob(c.toDataURL('image/jpeg',0.92).split(',')[1]);const bin=new Uint8Array(jpg.length);for(let k=0;k<jpg.length;k++)bin[k]=jpg.charCodeAt(k);
     obj(pid,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im${i} ${iid} 0 R >> >> /Contents ${cid} 0 R >>`));
     const cs=`q 595.28 0 0 841.89 0 0 cm /Im${i} Do Q`;obj(cid,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(iid,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n`);push(bin);push('\nendstream')})});
@@ -2624,8 +2624,8 @@ async function rkCanvas(k){await document.fonts.ready;const isP=k==='piu';const 
   F(500,24);const lines=R.rows.map(o=>{if(isP)return [];const out=[];let line='';o.items.forEach(it=>{const tt=line?line+' · '+it:it;if(x.measureText(tt).width>W-2*M-200&&line){out.push(line);line=it}else line=tt});if(line)out.push(line);return out.slice(0,4)});
   const rowH=i=>isP?96:104+lines[i].length*32;
   const H0=330,listY=H0+40+(R.rows.length?60:0);let H=listY+R.rows.reduce((a,_,i)=>a+rowH(i)+14,0)+(R.rows.length?0:200)+150;
-  cv.width=W;cv.height=Math.max(H,900);
-  x.fillStyle=C.cream;x.fillRect(0,0,W,cv.height);
+  const HH=Math.max(H,900),K=Math.max(1,Math.min(2.5,Math.sqrt(15.5e6/(W*HH))));cv.width=Math.round(W*K);cv.height=Math.round(HH*K);x.scale(K,K);
+  x.fillStyle=C.cream;x.fillRect(0,0,W,HH);
   x.fillStyle=C.dark;x.fillRect(0,0,W,H0);x.globalAlpha=.07;x.strokeStyle='#fff';x.lineWidth=2;for(let i=0;i<8;i++){x.beginPath();x.arc(W-110,80,60+i*38,0,Math.PI*2);x.stroke()}x.globalAlpha=1;
   F(700,26);T((S.meta.nama||'Bangun Tani Bersama').toUpperCase(),M,74,'left',C.gold);
   F(800,72);T(isP?'Rekap Piutang':'Rekap Titipan',M,160,'left','#fff');
@@ -2646,7 +2646,7 @@ async function rkCanvas(k){await document.fonts.ready;const isP=k==='piu';const 
     const bd=o.d+' hari';F(700,20);const bw=x.measureText(bd).width+26;RR(W-M-28-bw,isP?y+70-0:y+64,bw,30,15,warn?'#fde3e1':'#eef3ea');T(bd,W-M-28-bw/2,(isP?y+70:y+64)+21,'center',warn?C.red:C.dark2);
     if(!isP){F(500,24);lines[i].forEach((l,j)=>T(l,M+96,y+118+j*32,'left',C.ink))}
     y+=h+14})}
-  F(500,22);T('Dibuat otomatis dari aplikasi kasir · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),W/2,cv.height-50,'center',C.mu);
+  F(500,22);T('Dibuat otomatis dari aplikasi kasir · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),W/2,HH-50,'center',C.mu);
   return cv}
 async function rkShareImg(k){toast('Menyiapkan gambar…');try{const cv=await rkCanvas(k);const b64=cv.toDataURL('image/jpeg',0.92).split(',')[1];
   const ok=await shareFile((k==='piu'?'Rekap-Piutang-':'Rekap-Titipan-')+new Date().toISOString().slice(0,10)+'.jpg',b64,'image/jpeg',rkCaption(k),'Kirim rekap','wa');if(!ok)toast('Gagal membagikan')}catch(e){toast('Gagal: '+((e&&e.message)||e))}}
@@ -2665,11 +2665,13 @@ const IVC={dark:'#143823',dark2:'#1f5a30',cream:'#f6efdf',cream2:'#ece2c6',amber
 function ldImg(src){return new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 async function renderInvoiceCanvas(t){return renderInvoice([t])}
-async function renderInvoice(list){
+/* hi-res: ukur tinggi dulu (1x), lalu gambar ulang 2–2,5x biar tajam (batas area kanvas iPhone ±16 jt piksel) */
+async function renderInvoice(list){const m=await renderInvoiceAt(list,1,0);const K=Math.max(1,Math.min(2.5,Math.sqrt(15.5e6/(1080*m.height))));return K<=1.05?m:renderInvoiceAt(list,K,m.height)}
+async function renderInvoiceAt(list,K,HF){
   list=list.slice().sort((a,b)=>a.waktu-b.waktu);const multi=list.length>1;const t0=list[list.length-1];
   try{await Promise.all(['400','600','700','800'].map(w=>document.fonts.load(w+' 30px Inter')))}catch(e){}
   const code=await vCode(list);
-  const W=1080,M=60,cv=document.createElement('canvas');cv.width=W;cv.height=9000;const x=cv.getContext('2d');const C=IVC;
+  const W=1080,M=60,cv=document.createElement('canvas');cv.width=Math.round(W*K);cv.height=Math.round((HF||9000)*K);const x=cv.getContext('2d');x.scale(K,K);x.imageSmoothingQuality='high';const C=IVC;
   const F=(w,s)=>x.font=`${w} ${s}px Inter, system-ui, sans-serif`;
   const RR=(X,Y,w,h,r,fill,stroke,lw)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,w,h,r):x.rect(X,Y,w,h);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.lineWidth=lw||2;x.strokeStyle=stroke;x.stroke()}};
   const T=(s,X,Y,al,col)=>{x.textAlign=al||'left';if(col)x.fillStyle=col;x.fillText(s,X,Y);x.textAlign='left'};
@@ -2747,9 +2749,9 @@ async function renderInvoice(list){
   F(700,30);T('Terima kasih',M,y+10,'left',C.dark);F(500,21);T('atas kepercayaan Anda. Tuhan memberkati 🌱',M,y+44,'left',C.mu);
   let fy=y+82;if(c.footer){F(500,19);wrap(c.footer,W-2*M).forEach(l=>{T(l,M,fy,'left',C.mu);fy+=28})}
   y=fy+20;x.fillStyle=C.dark;x.fillRect(0,y,W,96);F(600,20);T((S.meta.nama||'')+'  ·  Bangun Desa, Maju Pertanian, Bersama Kita Sejahtera',W/2,y+56,'center','#cfe0d2');y+=96;
-  const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(cv,0,0);return out}
+  if(HF)return cv;const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(cv,0,0);return out}
 async function shareInvoice(list){toast('Menyiapkan invoice…');
-  try{const o=await renderInvoice(list);const b64=o.toDataURL('image/jpeg',0.92).split(',')[1];const name=list.length>1?'Invoice-gabungan-'+list.length+'-nota':'Invoice-'+trxCode(list[0]);
+  try{const o=await renderInvoice(list);const b64=o.toDataURL('image/jpeg',0.95).split(',')[1];const name=list.length>1?'Invoice-gabungan-'+list.length+'-nota':'Invoice-'+trxCode(list[0]);
     const tot=list.reduce((a,t)=>a+(+t.total||0),0),si=list.reduce((a,t)=>a+(t.piutang?sisaOf(t):0),0);
     const txt=list.length>1?`Halo ${list[0].pelanggan||'Bapak/Ibu'}, berikut invoice gabungan ${list.length} nota dari ${S.meta.nama}. Total ${rp(tot)}${si>0?', sisa yang belum dibayar '+rp(si):', semua sudah lunas'}. Terima kasih 🙏`:waText(list[0]);
     const ok=await shareFile(name+'.jpg',b64,'image/jpeg',txt,'Kirim invoice','wa');if(!ok)toast('Gagal membagikan')}catch(e){toast('Gagal: '+((e&&e.message)||e))}}
