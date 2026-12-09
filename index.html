@@ -20,6 +20,7 @@
 .ml{position:fixed;inset:0;display:flex;flex-direction:column;background:#f5f7f6}
 .mlTop{background:#1f5a30;color:#fff;padding:10px 14px 0;flex-shrink:0;padding-top:max(10px,env(safe-area-inset-top))}
 .mlB{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mlB img{width:36px;height:36px;object-fit:contain;background:#fff;border-radius:9px;padding:2px}
+.mlB span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mlSw{border:0;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:700;font-size:14px;padding:8px 12px;border-radius:20px;white-space:nowrap;flex-shrink:0}
 .mlTabs{display:flex;gap:6px;margin-top:10px}.mlTabs button{flex:1;border:0;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-weight:700;font-size:17px;padding:12px 6px;border-radius:12px 12px 0 0}
 .mlTabs button.on{background:#f5f7f6;color:#1f5a30}
 .mlBody{flex:1;overflow:auto;padding:6px 14px 40px;-webkit-overflow-scrolling:touch}
@@ -889,7 +890,7 @@ function mlTiHTML(){const g={};Object.values(S.trx).filter(t=>t.titip&&t.status!
     return `<div class="mlC"><div class="mlH"><span class="n">${esc(k)}</span><span class="v">${n} barang</span></div>${l.map(t=>t.titip.items.filter(i=>i.q-i.a>0).map(i=>`<div class="mlS"><span><b>${fmt(i.q-i.a)}×</b> ${esc(i.n)}</span><span>sejak ${tgl(t.titip.waktu)}</span></div>`).join('')).join('')}</div>`}).join('')}
 function mlHTML(){const tab=['harga','piu','ti'].includes(U.mlTab)?U.mlTab:'harga';const T=[['harga','📋 Daftar Harga'],['piu','💳 Piutang'],['ti','📦 Titipan']];
   const body=mode==='loading'?'<div class="spin"></div>':tab==='harga'?mlHargaHTML():tab==='piu'?mlPiuHTML():mlTiHTML();
-  return `<div class="ml"><div class="mlTop"><div class="mlB" id="mlB"><img src="${LOGO_EMB}" alt=""><span>${esc(S.meta.nama||'Bangun Tani Bersama')}</span></div><div class="mlTabs">${T.map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="mlTab" data-v="${k}">${l}</button>`).join('')}</div></div><div class="mlBody" id="main">${body}</div></div>`}
+  return `<div class="ml"><div class="mlTop"><div class="mlB" id="mlB"><img src="${LOGO_EMB}" alt=""><span>${esc(S.meta.nama||'Bangun Tani Bersama')}</span><button class="mlSw" data-act="mlToCheiry">👤 Ganti ke Cheiry</button></div><div class="mlTabs">${T.map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="mlTab" data-v="${k}">${l}</button>`).join('')}</div></div><div class="mlBody" id="main">${body}</div></div>`}
 let mlHold=null;
 document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#mlB'))return;clearTimeout(mlHold);mlHold=setTimeout(()=>{keepAwake(false);U.user=null;U.login=null;U.view='jual';render()},2500)});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(mlHold)));
@@ -3294,6 +3295,7 @@ const A={
     for(const t of l){if(rest<=0)break;const pay=Math.min(rest,sisaOf(t));rest-=pay;const c={id:uid(),waktu:now,jumlah:pay,metode:met,kasir:U.user?U.user.nama:'',ket:(ket?ket+' · ':'')+'bayar bon gabungan',diterima:pay,bon};
       const nt={...t,cicilan:[...(t.cicilan||[]),c]};if(sisaOf(nt)<=0){nt.lunas=true;nt.lunasAt=now}await putTrx(nt)}
     const sisa=si-j;toast((sisa<=0?'Bon lunas! ':'Bayar '+rp(j)+' tercatat. Sisa '+rp(sisa)+'. ')+(kembali?'Kembalian '+rp(kembali):''));payChime(sisa<=0);render()},
+  mlToCheiry(){keepAwake(false);try{localStorage.setItem('kasirtoko_lastuser','')}catch(_){}U.user=null;U.view='jual';U.login={pinFor:'cheiry',pin:'',err:false};render()},
   mlTab(e){U.mlTab=e.dataset.v;U._lastView='';render();const m=document.getElementById('main');if(m)m.scrollTop=0},
   rkOpen(e){U.sheet={type:'rekap',k:e.dataset.k};render()},
   phOpen(){U.sheet={type:'pdfharga'};render()},
